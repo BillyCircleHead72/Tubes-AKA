@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search: Iteratif vs Rekursif</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#f4f6fa; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+          --iter:#2563eb; --rec:#f97316; --accent:#16a34a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:linear-gradient(135deg,#166534,#16a34a); color:#fff; padding:28px 20px; text-align:center; }
+  header h1 { margin:0 0 6px; font-size:1.6rem; }
+  header p { margin:0; opacity:.9; font-size:.95rem; }
+  main { max-width:980px; margin:24px auto; padding:0 16px; display:grid; gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  .card h2 { margin:0 0 14px; font-size:1.1rem; }
+  label { display:block; font-weight:600; font-size:.9rem; margin:12px 0 6px; }
+  input[type=text], select, input[type=file] { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; background:#fff; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:640px){ .row { grid-template-columns:1fr; } }
+  .radio-group { display:flex; gap:16px; flex-wrap:wrap; }
+  .radio-group label { font-weight:500; margin:0; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .hint { color:var(--muted); font-size:.8rem; margin-top:4px; }
+  button { margin-top:16px; background:var(--accent); color:#fff; border:0; padding:11px 22px; border-radius:8px; font-size:1rem; font-weight:600; cursor:pointer; }
+  button:hover { filter:brightness(1.08); }
+  button:disabled { opacity:.6; cursor:wait; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  th, td { padding:9px 10px; text-align:right; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  th { background:#f1f5f9; font-size:.82rem; color:var(--muted); }
+  .iter { color:var(--iter); font-weight:600; } .rec { color:var(--rec); font-weight:600; }
+  .status { margin-top:12px; font-size:.9rem; color:var(--muted); }
+  .empty { color:var(--muted); text-align:center; padding:20px 0; }
+  .chart-wrap { position:relative; height:360px; }
+  footer { text-align:center; color:var(--muted); font-size:.8rem; padding:10px 0 30px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Binary Search: Iteratif vs Rekursif</h1>
+  <p>Pencarian data statistik pemain sepak bola yang telah diurutkan berdasarkan skor &middot; Analisis Kompleksitas Algoritma</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>⚙️ Pengaturan Pengujian</h2>
+
+    <label>Algoritma yang diuji</label>
+    <div class="radio-group">
+      <label><input type="radio" name="algo" value="both" checked> Keduanya (bandingkan)</label>
+      <label><input type="radio" name="algo" value="iter"> Iteratif saja</label>
+      <label><input type="radio" name="algo" value="rec"> Rekursif saja</label>
+    </div>
+
+    <label for="sizes">Ukuran input (n), pisahkan dengan koma</label>
+    <input type="text" id="sizes" value="1, 10, 100, 500, 1000, 5000, 10000">
+    <div class="hint">Jumlah data pemain yang diurutkan sebelum dicari. Dengan CSV, n maksimal sebanyak jumlah baris file.</div>
+
+    <div class="row">
+      <div>
+        <label for="scenario">Skenario pencarian</label>
+        <select id="scenario">
+          <option value="average" selected>Average case (target acak, ada di data)</option>
+          <option value="best">Best case (target di tengah array)</option>
+          <option value="worst">Worst case (target tidak ada di data)</option>
+        </select>
+      </div>
+      <div>
+        <label for="reps">Jumlah pencarian per putaran</label>
+        <select id="reps">
+          <option value="20000">20.000</option>
+          <option value="100000" selected>100.000</option>
+          <option value="300000">300.000</option>
+        </select>
+        <div class="hint">Waktu diukur 5 putaran, lalu diambil median.</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="source">Sumber data</label>
+        <select id="source">
+          <option value="synthetic">Data simulasi (acak)</option>
+          <option value="csv">Upload CSV FIFA (Kaggle)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="csvBox" style="display:none">
+      <div class="row">
+        <div>
+          <label for="csvFile">File CSV</label>
+          <input type="file" id="csvFile" accept=".csv">
+        </div>
+        <div>
+          <label for="csvCol">Kolom statistik (angka)</label>
+          <select id="csvCol"></select>
+        </div>
+      </div>
+      <div class="hint" id="csvInfo"></div>
+    </div>
+
+    <button id="runBtn">▶ Jalankan Pengujian</button>
+    <div class="status" id="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>📋 Tabel Perbandingan Running Time</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Input size (n)</th><th>log₂ n</th><th>Langkah rata-rata</th>
+            <th>Iteratif (µs/cari)</th><th>Rekursif (µs/cari)</th><th>Rekursif / Iteratif</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"><tr><td colspan="6" class="empty">Belum ada hasil. Klik "Jalankan Pengujian".</td></tr></tbody>
+      </table>
+    </div>
+    <div class="hint">Langkah rata-rata dihitung langsung (counter) dan hampir sama di setiap run, sehingga bisa dibandingkan dengan log₂ n. Pada data dengan banyak nilai kembar, pencarian bisa berhenti lebih awal.</div>
+  </section>
+
+  <section class="card">
+    <h2>📈 Grafik Running Time</h2>
+    <div class="chart-wrap"><canvas id="chart"></canvas></div>
+    <div class="hint">Sumbu X berskala logaritmik. Kurva yang hampir mendatar menunjukkan pertumbuhan O(log n).</div>
+  </section>
+
+  <section class="card">
+    <h2>ℹ️ Tentang Algoritma</h2>
+    <p><b>Binary Search</b> membagi dua ruang pencarian pada setiap langkah sehingga kompleksitas waktunya <b>O(log n)</b>
+       (best case O(1)). Versi iteratif memakai perulangan <code>while</code> dengan ruang memori O(1),
+       sedangkan versi rekursif memanggil dirinya sendiri dengan batas yang menyempit sehingga memakai ruang stack O(log n).</p>
+  </section>
+</main>
+
+<footer>Tugas Besar Analisis Kompleksitas Algoritma &middot; Kelompok ___</footer>
+
+<script>
+/* ===================== ALGORITMA ===================== */
+function binarySearchIterative(arr, target) {
+  let lo = 0, hi = arr.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (arr[mid] === target) return mid;
+    if (arr[mid] < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+
+function binarySearchRecursive(arr, target, lo = 0, hi = arr.length - 1) {
+  if (lo > hi) return -1;
+  const mid = (lo + hi) >>> 1;
+  if (arr[mid] === target) return mid;
+  if (arr[mid] < target) return binarySearchRecursive(arr, target, mid + 1, hi);
+  return binarySearchRecursive(arr, target, lo, mid - 1);
+}
+
+// Menghitung jumlah langkah (iterasi) satu pencarian
+function countSteps(arr, target) {
+  let lo = 0, hi = arr.length - 1, steps = 0;
+  while (lo <= hi) {
+    steps++;
+    const mid = (lo + hi) >>> 1;
+    if (arr[mid] === target) return steps;
+    if (arr[mid] < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return steps;
+}
+
+/* ===================== DATA ===================== */
+let csvData = null;
+
+function makeSyntheticData(n) {
+  const a = new Float64Array(n);
+  for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 1e7) / 100;
+  return a.sort();
+}
+function makeCsvData(n) {
+  return Float64Array.from(csvData.slice(0, n)).sort();
+}
+
+function makeTargets(arr, reps, scenario) {
+  const n = arr.length;
+  const t = new Float64Array(reps);
+  if (scenario === 'best') {
+    t.fill(arr[(n - 1) >>> 1]);
+  } else if (scenario === 'worst') {
+    for (let i = 0; i < reps; i++) t[i] = arr[Math.floor(Math.random() * n)] + 1e-7; // tidak ada di data
+  } else {
+    for (let i = 0; i < reps; i++) t[i] = arr[Math.floor(Math.random() * n)];
+  }
+  return t;
+}
+
+/* ===================== CSV ===================== */
+document.getElementById('source').addEventListener('change', e => {
+  document.getElementById('csvBox').style.display = e.target.value === 'csv' ? 'block' : 'none';
+});
+
+document.getElementById('csvFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const split = l => l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+    const lines = reader.result.split(/\r?\n/).filter(l => l.trim());
+    const header = split(lines[0]).map(h => h.replace(/"/g, '').trim());
+    const sample = split(lines[1] || '');
+    const sel = document.getElementById('csvCol');
+    sel.innerHTML = '';
+    header.forEach((h, i) => {
+      if (!isNaN(parseFloat(sample[i]))) sel.add(new Option(h, i));
+    });
+    // pilih kolom "Overall" secara default jika ada
+    for (const opt of sel.options) {
+      if (opt.text.toLowerCase() === 'overall') { sel.value = opt.value; break; }
+    }
+    window._csvRows = lines.slice(1).map(split);
+    const load = () => {
+      const idx = +sel.value;
+      csvData = window._csvRows.map(r => parseFloat(r[idx])).filter(v => !isNaN(v));
+      document.getElementById('csvInfo').textContent =
+        `${csvData.length.toLocaleString()} baris data terbaca dari kolom "${sel.options[sel.selectedIndex].text}". ` +
+        `Ukuran input yang lebih besar dari ini akan dilewati.`;
+    };
+    sel.onchange = load;
+    load();
+  };
+  reader.readAsText(file);
+});
+
+/* ===================== PENGUKURAN ===================== */
+const ROUNDS = 5;
+
+function timeOnce(fn, arr, targets) {
+  let sink = 0;
+  const t0 = performance.now();
+  for (let i = 0; i < targets.length; i++) sink += fn(arr, targets[i]);
+  const t1 = performance.now();
+  window._sink = sink;
+  return ((t1 - t0) * 1000) / targets.length; // µs per pencarian
+}
+
+function measure(fn, arr, targets) {
+  // warm-up (hasil dibuang)
+  let sink = 0;
+  for (let i = 0; i < Math.min(5000, targets.length); i++) sink += fn(arr, targets[i]);
+  window._sink = sink;
+  const results = [];
+  for (let r = 0; r < ROUNDS; r++) results.push(timeOnce(fn, arr, targets));
+  results.sort((a, b) => a - b);
+  return results[Math.floor(ROUNDS / 2)]; // median
+}
+
+function avgSteps(arr, targets) {
+  const m = Math.min(targets.length, 20000);
+  let s = 0;
+  for (let i = 0; i < m; i++) s += countSteps(arr, targets[i]);
+  return s / m;
+}
+
+const fmt = v => v.toFixed(v < 1 ? 4 : 3);
+const sleep = () => new Promise(r => setTimeout(r, 0));
+
+/* ===================== UI ===================== */
+let chart = null;
+
+async function run() {
+  const btn = document.getElementById('runBtn');
+  const status = document.getElementById('status');
+  const algo = document.querySelector('input[name=algo]:checked').value;
+  const reps = +document.getElementById('reps').value;
+  const source = document.getElementById('source').value;
+  const scenario = document.getElementById('scenario').value;
+
+  const sizes = [...new Set(document.getElementById('sizes').value
+      .split(',').map(s => parseInt(s.trim())).filter(n => n > 0))].sort((a, b) => a - b);
+  if (!sizes.length) { status.textContent = '⚠️ Masukkan minimal satu ukuran input yang valid.'; return; }
+  if (source === 'csv' && !csvData) { status.textContent = '⚠️ Upload file CSV terlebih dahulu.'; return; }
+
+  btn.disabled = true;
+  const results = [];
+  const skipped = [];
+
+  for (const n of sizes) {
+    if (source === 'csv' && n > csvData.length) { skipped.push(n); continue; }
+    status.textContent = `Menguji n = ${n.toLocaleString()} ...`;
+    await sleep();
+
+    const arr = source === 'csv' ? makeCsvData(n) : makeSyntheticData(n);
+    const targets = makeTargets(arr, reps, scenario);
+
+    results.push({
+      n,
+      steps: avgSteps(arr, targets),
+      iter: algo !== 'rec'  ? measure(binarySearchIterative, arr, targets) : null,
+      rec:  algo !== 'iter' ? measure(binarySearchRecursive, arr, targets) : null
+    });
+  }
+
+  renderTable(results);
+  renderChart(results);
+  status.textContent = '✅ Selesai.' + (skipped.length ? ` Dilewati (melebihi jumlah data CSV): ${skipped.join(', ')}` : '');
+  btn.disabled = false;
+}
+
+function renderTable(rows) {
+  const tb = document.getElementById('tbody');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">Tidak ada hasil.</td></tr>'; return; }
+  tb.innerHTML = rows.map(r => {
+    const ratio = (r.iter && r.rec) ? (r.rec / r.iter).toFixed(2) + '×' : '-';
+    return `
+    <tr>
+      <td>${r.n.toLocaleString()}</td>
+      <td>${Math.log2(r.n).toFixed(2)}</td>
+      <td>${r.steps.toFixed(2)}</td>
+      <td class="iter">${r.iter !== null ? fmt(r.iter) : '-'}</td>
+      <td class="rec">${r.rec !== null ? fmt(r.rec) : '-'}</td>
+      <td>${ratio}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderChart(rows) {
+  if (chart) chart.destroy();
+  const datasets = [];
+  if (rows.some(r => r.iter !== null))
+    datasets.push({ label: 'Iteratif', data: rows.map(r => ({ x: r.n, y: r.iter })),
+      borderColor: '#2563eb', backgroundColor: '#2563eb', tension: .25, pointRadius: 4 });
+  if (rows.some(r => r.rec !== null))
+    datasets.push({ label: 'Rekursif', data: rows.map(r => ({ x: r.n, y: r.rec })),
+      borderColor: '#f97316', backgroundColor: '#f97316', tension: .25, pointRadius: 4 });
+
+  chart = new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: { datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { type: 'logarithmic', title: { display: true, text: 'Ukuran input (n)' } },
+        y: { beginAtZero: true, title: { display: true, text: 'Running time (median, µs per pencarian)' } }
+      },
+      plugins: { legend: { position: 'top' } }
+    }
+  });
+}
+
+document.getElementById('runBtn').addEventListener('click', run);
+</script>
+</body>
+</html>
